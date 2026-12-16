@@ -1,10 +1,10 @@
 import { auth, idempotencyKeys, runs, tasks } from "@trigger.dev/sdk"
-import { and, desc, eq, isNull, or } from "drizzle-orm"
+import { and, eq, inArray } from "drizzle-orm"
 
 import { refund } from "@/lib/credits"
 import { getDb, schema } from "@/lib/db"
 import type { GenerationRow } from "@/lib/db/schema"
-import { TASK_IDS, type GenerationKind, type Job } from "@/lib/generation"
+import { TASK_IDS, type Job } from "@/lib/generation"
 import { deleteObject } from "@/lib/storage"
 
 /** How long a pending row may go without a run before one is looked for. */
@@ -17,7 +17,7 @@ export async function toJob(row: GenerationRow): Promise<Job> {
   return {
     id: row.id,
     userId: row.userId,
-    settings: row.settings,
+    kind: row.kind,
     credits: row.credits,
     createdAt: row.createdAt.getTime(),
     status: row.status,
@@ -139,27 +139,23 @@ async function reconcile(row: GenerationRow): Promise<GenerationRow> {
   }
 }
 
-/** An organization's generations of one kind, newest first. */
-export async function listJobs(orgId: string, kind: GenerationKind) {
+/** Generations by id, settled if their run is over, shaped for the browser. */
+export async function loadJobs(orgId: string, ids: readonly (string | null)[]) {
+  const wanted = ids.filter((id): id is string => Boolean(id))
+  if (wanted.length === 0) return new Map<string, Job>()
+
   const rows = await getDb()
     .select()
     .from(schema.generations)
     .where(
       and(
         eq(schema.generations.orgId, orgId),
-        eq(schema.generations.kind, kind),
-        // Removed ones are loaded while pending, only to be reconciled.
-        or(
-          isNull(schema.generations.removedAt),
-          eq(schema.generations.status, "pending")
-        )
+        inArray(schema.generations.id, wanted)
       )
     )
-    .orderBy(desc(schema.generations.createdAt))
-    .limit(100)
-
-  const reconciled = await Promise.all(rows.map(reconcile))
-  return Promise.all(reconciled.filter((row) => !row.removedAt).map(toJob))
+  const settled = await Promise.all(rows.map(reconcile))
+  const jobs = await Promise.all(settled.map(toJob))
+  return new Map(jobs.map((job) => [job.id, job]))
 }
 
 /** Removes stored files, logging rather than failing on one that will not go. */

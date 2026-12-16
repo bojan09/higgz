@@ -10,6 +10,7 @@ import {
 } from "drizzle-orm/pg-core"
 
 import type { GenerationKind, GenerationSettings } from "@/lib/generation"
+import type { Script } from "@/lib/shorts/script"
 
 /** One stored result of a generation: where it lives in the bucket. */
 export type StoredOutput = { key: string; contentType: string }
@@ -87,3 +88,54 @@ export const creditLedger = pgTable(
 )
 
 export type LedgerRow = typeof creditLedger.$inferSelect
+
+/** One short an organization is making: its topic, look and script. */
+export const shorts = pgTable(
+  "shorts",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    orgId: text().notNull(),
+    /** Clerk user who created it. */
+    userId: text().notNull(),
+    topic: text().notNull(),
+    /** Optional direction for the writer, such as an audience or a twist. */
+    angle: text().notNull().default(""),
+    /** Target length in seconds. */
+    seconds: integer().notNull(),
+    voice: text().notNull(),
+    speechModel: text().notNull(),
+    imageModel: text().notNull(),
+    artStyle: text().notNull(),
+    captionStyle: text().notNull(),
+    /** Null until the first script run completes. */
+    script: jsonb().$type<Script>(),
+    /** The latest script run. */
+    scriptGenerationId: uuid(),
+    /** The latest render run. */
+    renderGenerationId: uuid(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("shorts_org_created_idx").on(table.orgId, table.createdAt)]
+)
+
+export type ShortRow = typeof shorts.$inferSelect
+
+/** A saved look and voice a channel reuses across its shorts. */
+export const channelStyles = pgTable(
+  "channel_styles",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    orgId: text().notNull(),
+    name: text().notNull(),
+    voice: text().notNull(),
+    speechModel: text().notNull(),
+    imageModel: text().notNull(),
+    artStyle: text().notNull(),
+    captionStyle: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("channel_styles_org_idx").on(table.orgId, table.createdAt)]
+)
+
+export type ChannelStyleRow = typeof channelStyles.$inferSelect

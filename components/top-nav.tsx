@@ -21,19 +21,13 @@ export function TopNav() {
         </Link>
         <nav aria-label="Main" className="flex items-center gap-1 max-md:hidden">
           <NavLink href="/" exact className={navItemClass}>
-            Explore
+            Create
           </NavLink>
-          <NavLink href="/video" className={navItemClass}>
-            Video
+          <NavLink href="/shorts" className={navItemClass}>
+            Shorts
           </NavLink>
-          <NavLink href="/image" className={navItemClass}>
-            Image
-          </NavLink>
-          <NavLink href="/audio" className={navItemClass}>
-            Audio
-          </NavLink>
-          <NavLink href="/studios" className={navItemClass}>
-            Studios
+          <NavLink href="/styles" className={navItemClass}>
+            Styles
           </NavLink>
         </nav>
       </div>

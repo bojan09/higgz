@@ -21,7 +21,7 @@ export function Logo({ className }: { className?: string }) {
         </svg>
       </span>
       <span className="font-heading text-base/5 font-bold tracking-[-0.01em]">
-        OpenStudio
+        Higgz
       </span>
     </span>
   )

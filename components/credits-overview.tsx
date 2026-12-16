@@ -24,7 +24,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { formatCredits } from "@/lib/catalog"
-import { formatTimestamp } from "@/components/studio/job-meta"
+import { formatTimestamp } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
 type Entry = {

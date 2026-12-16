@@ -8,20 +8,20 @@ import { extensionFor, signUrl } from "@/lib/storage"
 const LINK_TTL = 60 * 60
 
 /**
- * A file name from the first words of a prompt, such as `neon-city-at-night`.
- * Prompts with no ASCII letters or digits (empty video-edit prompts, emoji,
- * non-Latin scripts) fall back to `generation`, keeping the header ASCII.
+ * A file name from the first words of a title, such as `why-octopuses-have-three`.
+ * Titles with no ASCII letters or digits (emoji, non-Latin scripts) fall back
+ * to `short`, keeping the header ASCII.
  */
 function fileName(prompt: string) {
   const words = prompt.toLowerCase().match(/[a-z0-9]+/g) ?? []
-  return words.slice(0, 6).join("-") || "generation"
+  return words.slice(0, 6).join("-") || "short"
 }
 
 /**
  * The permanent address of a generation's result; `?i=` picks one of several.
  * The bucket is private, so this checks the file is the organization's and
  * redirects to a fresh signed link; the link expires, this address does not.
- * `?download` saves the file instead, named after its prompt.
+ * `?download` saves the file instead, named after its title.
  */
 export async function GET(
   request: Request,
@@ -57,7 +57,7 @@ export async function GET(
   const url = await signUrl(output.key, {
     expiresIn: LINK_TTL,
     downloadAs: query.has("download")
-      ? `${fileName(generation.settings.prompt)}-${index + 1}.${extensionFor(output.contentType)}`
+      ? `${fileName(generation.settings.kind === "render" ? generation.settings.title : "script")}.${extensionFor(output.contentType)}`
       : undefined,
   })
 
