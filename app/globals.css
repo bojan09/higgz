@@ -41,7 +41,7 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  /* OpenStudio additions on top of the shadcn roles. */
+  /* Higgz additions on top of the shadcn roles. */
   --color-panel: var(--panel);
   --color-raised: var(--raised);
   --color-track: var(--track);
@@ -59,7 +59,7 @@
 }
 
 /*
- * OpenStudio is dark only: the palette lives on :root, and <html> carries the
+ * Higgz is dark only: the palette lives on :root, and <html> carries the
  * `dark` class so shadcn's `dark:` variants resolve against it.
  */
 :root {

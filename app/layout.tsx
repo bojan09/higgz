@@ -16,10 +16,10 @@ const spaceGrotesk = Space_Grotesk({
 
 export const metadata: Metadata = {
   title: {
-    default: "OpenStudio",
-    template: "%s · OpenStudio",
+    default: "Higgz",
+    template: "%s · Higgz",
   },
-  description: "AI video, image and audio generation.",
+  description: "Explainer shorts for faceless channels, from topic to captioned video.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

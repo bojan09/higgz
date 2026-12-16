@@ -5,11 +5,6 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
-  experimental: {
-    // Reference clips go up to 100 MB; the default cuts bodies off at 10 MB.
-    // proxy.ts holds every other route to 1 MB.
-    proxyClientMaxBodySize: "101mb",
-  },
   turbopack: {
     rules: {
       "*.css": {
@@ -21,8 +16,9 @@ const nextConfig: NextConfig = {
 };
 
 export default withSentryConfig(nextConfig, {
-  org: "enra-doo",
-  project: "openstudio-web",
+  // Your Sentry organization and project slugs.
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
   // Uploads source maps when set; never commit it.
   authToken: process.env.SENTRY_AUTH_TOKEN,
   widenClientFileUpload: true,

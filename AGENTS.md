@@ -8,15 +8,17 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-## Design before code
+## Product
 
-Never code UI without a design. Every UI addition or change goes through three steps, in order:
+Higgz turns a topic into a captioned 9:16 explainer short for faceless channels. The design is in `docs/specs/`. Read it before changing the pipeline, the pricing or the data model.
 
-1. A Mobbin reference from Higgsfield for the screen or pattern.
-2. A Paper design in our "OpenStudio — AI Video MVP" file.
-3. The build, with shadcn.
+## UI
 
-In the pull request, map each UI change to its Paper screen and its Mobbin reference.
+Reuse the shadcn components in `components/ui` and the tokens in `app/globals.css` (dark only). New screens follow the existing layout patterns in `components/shorts`.
+
+## Testing
+
+`npm test` runs the unit tests and an ffmpeg render smoke test. Keep the pure modules in `lib/shorts` free of IO so they stay unit-testable, and add tests with every change to them.
 
 ## Data
 
@@ -28,8 +30,7 @@ When a prompt is big or vague, do not invent a solution. Pick the matching block
 
 | Need | Use | Load first | How we use it here |
 | --- | --- | --- | --- |
-| Research | Firecrawl | Firecrawl MCP | Web search, scraping, docs lookup. |
-| Design | Paper MCP, Mobbin | Paper guide (`get_guide`), `mobbin:*` skills | Mobbin for references, Paper for the design. Build the UI with shadcn (`shadcn` skill, `components/ui`). |
+| UI | shadcn | `shadcn` skill | Build with `components/ui`. |
 | Framework | Next.js 16 | `node_modules/next/dist/docs/` (see above) | App Router in `app/`, route handlers in `app/api/`, `proxy.ts` instead of middleware. |
 | Auth, organizations, billing | Clerk | `clerk-*` skills | `clerkMiddleware()` in `proxy.ts`, `auth()` in route handlers. Organizations are mandatory: scope data by Clerk `orgId`. Plans and subscriptions live in Clerk Billing; the only billing table of ours is the credit ledger (`lib/credits.ts`). No custom auth or org tables. |
 | Deployment, database, object storage, other services | Railway | `use-railway` skill, Railway MCP | Postgres through Drizzle (`lib/db`, migrations in `drizzle/`). Private bucket through the S3 client (`lib/storage.ts`, `AWS_*` env). New infrastructure goes on Railway too. |

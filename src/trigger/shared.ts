@@ -1,25 +1,14 @@
-import {
-  experimental_getVideoStatus as getVideoStatus,
-  experimental_startVideo as startVideo,
-} from "ai"
-import { AbortTaskRunError, metadata, wait } from "@trigger.dev/sdk"
+import { AbortTaskRunError, metadata } from "@trigger.dev/sdk"
 import { log } from "./log"
 import { and, eq, isNull } from "drizzle-orm"
 
 import { getDb, schema } from "@/lib/db"
 import type { GenerationRow, StoredOutput } from "@/lib/db/schema"
 import { failGeneration } from "@/lib/generations"
-import { deleteObject, outputKey, putObject, signUrl } from "@/lib/storage"
+import { deleteObject, outputKey, putObject } from "@/lib/storage"
 
 /** Every generation task is triggered with just the row to work on. */
 export type GenerationPayload = { generationId: string }
-
-/** Long enough that the run is suspended (and unbilled) between checks. */
-const POLL_INTERVAL_SECONDS = 10
-/** Wall-clock limit on one video, waits included. */
-const VIDEO_TIMEOUT_MS = 30 * 60 * 1000
-/** Provider links to our references must outlive the longest generation. */
-const REFERENCE_LINK_TTL = 2 * 60 * 60
 
 export async function loadGeneration(id: string) {
   const [row] = await getDb()
@@ -38,11 +27,6 @@ export async function loadGeneration(id: string) {
 /** Tells the browser, through run metadata, which step the run is on. */
 export function reportStep(step: string) {
   metadata.set("step", step)
-}
-
-/** A link a model provider can fetch one of our stored references from. */
-export function referenceUrl(key: string) {
-  return signUrl(key, { expiresIn: REFERENCE_LINK_TTL })
 }
 
 /** Shared `onFailure`: record the error and give the credits back. */
@@ -118,74 +102,34 @@ export async function completeGeneration(row: GenerationRow, files: GeneratedFil
   return { generationId: row.id, outputs: outputs.length }
 }
 
-type ProviderVideo =
-  | { type: "url"; url: string }
-  | { type: "base64"; data: string; mediaType: string }
-
-/** Reads the finished video into memory, whichever way the provider sent it. */
-async function readVideo(video: ProviderVideo): Promise<GeneratedFile> {
-  if (video.type === "base64") {
-    return {
-      body: Buffer.from(video.data, "base64") as Uint8Array,
-      contentType: video.mediaType,
+/** Runs `fn` over `items`, at most `limit` at a time, keeping their order. */
+export async function mapLimit<T, R>(
+  items: readonly T[],
+  limit: number,
+  fn: (item: T, index: number) => Promise<R>
+) {
+  const results = new Array<R>(items.length)
+  let next = 0
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++
+      results[index] = await fn(items[index], index)
     }
   }
-
-  const response = await fetch(video.url)
-  if (!response.ok) {
-    throw new Error(`Downloading the video failed with ${response.status}.`)
-  }
-  return {
-    body: new Uint8Array(await response.arrayBuffer()),
-    contentType: response.headers.get("content-type") ?? "video/mp4",
-  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
+  return results
 }
 
 /**
- * Generates one video on AI Gateway: starts the job, then checks on it until
- * the provider reports a result. The run is suspended between checks.
+ * Tries a provider call twice. Used for one image or one line of speech: a
+ * single flaky call should not fail, and refund, the whole short.
  */
-export async function generateVideo(
-  request: Parameters<typeof startVideo>[0] & { model: string }
-): Promise<GeneratedFile> {
-  const { operation } = await startVideo(request)
-  log.info("Video generation started", { operation })
-
-  const deadline = Date.now() + VIDEO_TIMEOUT_MS
-
-  while (Date.now() < deadline) {
-    await wait.for({ seconds: POLL_INTERVAL_SECONDS })
-
-    let result: Awaited<ReturnType<typeof getVideoStatus>>
-    try {
-      result = await getVideoStatus(request.model, { operation })
-    } catch (error) {
-      // A failed check is retried on the next tick rather than failing the run.
-      log.warn("Video status check failed", { error })
-      continue
-    }
-
-    if (result.status === "pending") continue
-    if (result.status === "error") throw new AbortTaskRunError(result.error)
-
-    const video = result.videos[0]
-    if (video?.type !== "url" && video?.type !== "base64") {
-      throw new AbortTaskRunError(
-        "The generation finished without a playable video."
-      )
-    }
-
-    // The provider-hosted link expires, so the bytes are read right away.
-    for (let attempt = 1; ; attempt++) {
-      try {
-        return await readVideo(video)
-      } catch (error) {
-        if (attempt === 3) throw error
-        log.warn("Reading the video failed, retrying", { error, attempt })
-        await new Promise((resolve) => setTimeout(resolve, attempt * 2000))
-      }
-    }
+export async function twice<T>(what: string, fn: () => Promise<T>) {
+  try {
+    return await fn()
+  } catch (error) {
+    log.warn(`${what} failed, retrying once`, { error })
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    return fn()
   }
-
-  throw new AbortTaskRunError("The generation timed out.")
 }

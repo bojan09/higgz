@@ -5,36 +5,50 @@ import { PricingTable } from "@clerk/nextjs"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   CREDIT_USD,
+  DEFAULT_IMAGE_MODEL,
+  DEFAULT_SPEECH_MODEL,
   IMAGE_MODELS,
   MARGIN,
-  SPEECH_MODELS,
-  VIDEO_MODELS,
   formatCredits,
-  toCredits,
 } from "@/lib/catalog"
+import { creditCost } from "@/lib/generation"
 
 export const metadata: Metadata = { title: "Plans" }
 
-const seedance = VIDEO_MODELS[0]
-const wan = VIDEO_MODELS.find((model) => model.id.includes("wan"))!
+/** A script of about `seconds`, as the writer would make it, to price a render. */
+function typicalScenes(seconds: number) {
+  const scenes = Math.round(seconds / 6)
+  const chars = Math.round(seconds * 2.6 * 6)
+  return Array.from({ length: scenes }, () => ({
+    narration: "x".repeat(Math.round(chars / scenes)),
+    visual: "",
+  }))
+}
 
-/** What typical generations cost, worked out from the same prices we charge. */
+function renderCredits(seconds: number, imageModel = DEFAULT_IMAGE_MODEL) {
+  return creditCost({
+    kind: "render",
+    shortId: "",
+    title: "",
+    scenes: typicalScenes(seconds),
+    voice: "",
+    speechModel: DEFAULT_SPEECH_MODEL,
+    imageModel,
+    artStyle: "",
+    captionStyle: "",
+  })
+}
+
+const priciest = IMAGE_MODELS.at(-1)!
+
+/** What typical shorts cost, worked out from the same prices we charge. */
 const examples = [
+  { label: "Script (any length)", credits: 1 },
+  { label: "30 s short · render", credits: renderCredits(30) },
+  { label: "60 s short · render", credits: renderCredits(60) },
   {
-    label: `${wan.name} video · 5s · 720p`,
-    credits: toCredits(5 * wan.usdPerSecond("720p", true)),
-  },
-  {
-    label: `${seedance.name} video · 5s · 720p`,
-    credits: toCredits(5 * seedance.usdPerSecond("720p", true)),
-  },
-  {
-    label: `${IMAGE_MODELS[0].name} image`,
-    credits: toCredits(IMAGE_MODELS[0].usdPerImage),
-  },
-  {
-    label: `${SPEECH_MODELS[0].name} voiceover · 500 characters`,
-    credits: toCredits(500 * SPEECH_MODELS[0].usdPerChar),
+    label: `60 s short · ${priciest.name} images`,
+    credits: renderCredits(60, priciest.id),
   },
 ]
 
@@ -47,8 +61,8 @@ export default function PricingPage() {
             Plans for teams
           </h1>
           <p className="text-sm/5 text-muted-foreground">
-            One shared pool of credits for your organization. Every member
-            generates from it.
+            One shared pool of credits for your channel team. Scripts cost a
+            credit; you pay for a render only when the script is right.
           </p>
         </div>
 
